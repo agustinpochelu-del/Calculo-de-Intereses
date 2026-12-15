@@ -380,6 +380,12 @@ Y una línea por VEP:
         importe="…" [anticipoCuota="…"]><Obligacion impuesto="…" importe="…"/></VEP>
 ```
 
+`fechaExpiracion` es hasta cuándo se puede pagar el archivo. Si no se elige una,
+`veps.fecha_expiracion_por_defecto()` da **diez días cuando hay intereses** (resarcitorios,
+capitalizables o punitorios: subconceptos 51, 52 y 94) y **treinta cuando no los hay**. El
+importe de un interés solo vale hasta el día al que se calculó; el capital y los anticipos
+no cambian, así que no hay motivo para apurar el pago.
+
 ✅ **Probado contra ARCA el 09/08/2026**: se subió un archivo generado por `veps.py` con
 importes inventados y los quince VEPs salieron bien. Cubría Ganancias declaración jurada
 con los cuatro subconceptos, anticipos con cuotas 1 y 2, Bienes Personales, IVA y aportes

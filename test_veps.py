@@ -244,6 +244,30 @@ check("como lo espera ARCA", veps.nombre_archivo(CUIT, F(2026, 8, 9)),
       "F20001.cuit.20999999997.fecha.20260809.txt")
 
 # =====================================================================================
+print("\n10) Cuánto dura el archivo antes de vencer")
+SOLO_CAPITAL = [dict(PAGOS[0], subconcepto=19)]
+CON_INTERES = [dict(PAGOS[0], subconcepto=19), dict(PAGOS[0], subconcepto=51)]
+HOY = F(2026, 8, 9)
+
+check("sin intereses, treinta días",
+      veps.fecha_expiracion_por_defecto(SOLO_CAPITAL, HOY), F(2026, 9, 8))
+check("con intereses, diez días",
+      veps.fecha_expiracion_por_defecto(CON_INTERES, HOY), F(2026, 8, 19))
+check("alcanza con que uno sea interés", veps.lleva_intereses(CON_INTERES), True)
+check("un anticipo no es interés",
+      veps.lleva_intereses([dict(PAGOS[0], subconcepto=191)]), False)
+check("los punitorios también cuentan",
+      veps.lleva_intereses([dict(PAGOS[0], subconcepto=94)]), True)
+check("un subconcepto en texto se lee igual",
+      veps.lleva_intereses([dict(PAGOS[0], subconcepto="52")]), True)
+check("un subconcepto ilegible no rompe ni cuenta",
+      veps.lleva_intereses([dict(PAGOS[0], subconcepto=None)]), False)
+
+# La fecha explícita manda siempre: es lo que fija el test del archivo real.
+check("la fecha que se pasa a mano gana",
+      'fechaExpiracion="2030-01-02"' in veps.armar_txt(SOLO_CAPITAL, CUIT, F(2030, 1, 2)), True)
+
+# =====================================================================================
 print("\n" + "=" * 60)
 if fallos:
     print(f"{len(fallos)} FALLA(S):")
