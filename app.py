@@ -1547,7 +1547,7 @@ def generar_veps(df, clave, cuit="", base_es_interes=False):
         raise ValueError("No encontré ninguna obligación en el archivo.")
 
     st.markdown("#### De quién es la deuda y quién paga")
-    c1, c2, c3 = st.columns(3)
+    c1, c2 = st.columns(2)
     cuit_contribuyente = c1.text_input(
         "CUIT del contribuyente", value=cuit, key=f"vep_cuit_contrib_{clave}",
         placeholder="30999999995",
@@ -1556,10 +1556,6 @@ def generar_veps(df, clave, cuit="", base_es_interes=False):
     cuit_generador = c2.text_input(
         "CUIT del generador", key=f"vep_cuit_gen_{clave}", placeholder="20999999997",
         help="Quién sube el archivo a ARCA. Puede ser el mismo que el contribuyente.")
-    fecha_exp = c3.date_input(
-        "Vence el", value=datetime.date.today() + datetime.timedelta(days=veps.DIAS_EXPIRACION),
-        format="DD/MM/YYYY", key=f"vep_expira_{clave}",
-        help="Hasta cuándo se puede pagar el VEP. Por defecto, diez días.")
 
     if not cuit_contribuyente.strip():
         st.info("Cargá el CUIT del contribuyente para seguir.")
@@ -1677,6 +1673,25 @@ def generar_veps(df, clave, cuit="", base_es_interes=False):
     if not cuit_generador.strip():
         st.info("Falta el CUIT del generador, que es quien sube el archivo a ARCA.")
         return
+
+    # La fecha de expiración se pregunta acá abajo y no arriba con los CUIT, porque
+    # el plazo depende de lo que se haya tildado: treinta días, o diez si entre los
+    # importes hay intereses, que solo valen hasta el día al que se calcularon.
+    # La clave del control lleva esa respuesta: cuando se tilda o destilda un interés
+    # el plazo cambia, y el control tiene que volver a sugerir el que corresponde en
+    # vez de quedarse con el anterior. Mientras no cambie, una fecha puesta a mano queda.
+    lleva_intereses = veps.lleva_intereses(listos)
+    fecha_exp = st.columns(3)[0].date_input(
+        "Vence el", value=veps.fecha_expiracion_por_defecto(listos),
+        format="DD/MM/YYYY",
+        key=f"vep_expira_{clave}_{'con_int' if lleva_intereses else 'sin_int'}",
+        help="Hasta cuándo se puede pagar el VEP. Por defecto son treinta días, o diez "
+             "si entre los importes tildados hay intereses.")
+    if lleva_intereses:
+        st.caption(
+            "Entre los importes tildados hay **intereses**, así que el archivo vale "
+            "**diez días**: el importe de un interés solo sirve hasta el día al que se "
+            "calculó. Pasada esa fecha hay que liquidar de nuevo.")
 
     try:
         contenido = veps.armar_txt(listos, cuit_generador, fecha_exp)
