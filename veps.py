@@ -37,7 +37,11 @@ ARCHIVO_CONCEPTOS = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                  "conceptos_veps.json")
 
 # Días que dura un VEP antes de vencer, contados desde que se genera.
+# Con intereses el plazo es corto a propósito: el importe vale hasta la fecha a la
+# que se calcularon y después queda mal. Sin intereses el importe es fijo, así que
+# no hay motivo para apurar el pago.
 DIAS_EXPIRACION = 10
+DIAS_EXPIRACION_SIN_INTERES = 30
 
 # --- Qué subconcepto le corresponde a cada importe de la liquidación ---
 # El capital lleva el mismo número que el concepto (declaración jurada o
@@ -46,6 +50,9 @@ SUBCONCEPTO_CAPITAL = None          # se resuelve con el concepto de la fila
 SUBCONCEPTO_RESARCITORIO = 51
 SUBCONCEPTO_CAPITALIZABLE = 52
 SUBCONCEPTO_PUNITORIO = 94
+
+SUBCONCEPTOS_INTERES = (SUBCONCEPTO_RESARCITORIO, SUBCONCEPTO_CAPITALIZABLE,
+                        SUBCONCEPTO_PUNITORIO)
 
 COLUMNAS_IMPORTE = {
     'Capital': SUBCONCEPTO_CAPITAL,
@@ -268,6 +275,28 @@ def encabezado(cuit_generador, cantidad):
     return f"01{solo}2000100100003003{cantidad + 1:04d}"
 
 
+def lleva_intereses(pagos):
+    """¿Alguno de los importes es interés (resarcitorio, capitalizable o punitorio)?"""
+    for p in pagos:
+        try:
+            subconcepto = int(p.get('subconcepto'))
+        except (TypeError, ValueError):
+            continue
+        if subconcepto in SUBCONCEPTOS_INTERES:
+            return True
+    return False
+
+
+def fecha_expiracion_por_defecto(pagos, hoy=None):
+    """Hasta cuándo vale el archivo si no se eligió una fecha a mano.
+
+    Diez días con intereses, treinta sin ellos. Criterio de Agustín: el importe
+    de un interés solo sirve hasta el día al que se calculó.
+    """
+    dias = DIAS_EXPIRACION if lleva_intereses(pagos) else DIAS_EXPIRACION_SIN_INTERES
+    return (hoy or datetime.date.today()) + datetime.timedelta(days=dias)
+
+
 def armar_txt(pagos, cuit_generador, fecha_expiracion=None):
     """Devuelve el contenido completo del archivo."""
     if not pagos:
@@ -286,7 +315,7 @@ def armar_txt(pagos, cuit_generador, fecha_expiracion=None):
             f"({detalle}). Esas combinaciones faltan en la tabla de conceptos del estudio: "
             "agregalas o sacá esos importes de la selección.")
     if fecha_expiracion is None:
-        fecha_expiracion = datetime.date.today() + datetime.timedelta(days=DIAS_EXPIRACION)
+        fecha_expiracion = fecha_expiracion_por_defecto(pagos)
 
     lineas = [encabezado(cuit_generador, len(pagos))]
     lineas += [linea_vep(p, fecha_expiracion) for p in pagos]
